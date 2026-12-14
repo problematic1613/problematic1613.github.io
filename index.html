@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Life RPG</title>
+<meta name="claude:search" content="A private life-gamification tracker inspired by Red Dead Redemption 2. Track honor, XP and levels, habits and hobbies with a daily bonus and 7-day streaks, strict rest days, side quests, boss fights, a story journal with local recaps, a camp screen, character stats and over 100 achievements and titles. Looks like a dusty western ledger.">
+<style>
+:root{--bg:#dfe5e3;--card:#f1f4f2;--ink:#20302f;--mute:#566764;--acc:#a4452c;--acc2:#2f6b5e;--line:#b9c5c1;--bad:#8c2b2b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#172221;--card:#1f2e2c;--ink:#e3ebe8;--mute:#9bb0ab;--acc:#e0a458;--acc2:#6fc2ae;--line:#33484a;--bad:#e07a7a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#172221;--card:#1f2e2c;--ink:#e3ebe8;--mute:#9bb0ab;--acc:#e0a458;--acc2:#6fc2ae;--line:#33484a;--bad:#e07a7a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}
+main{max-width:560px;margin:0 auto;padding:14px 14px 60px}
+h1{font:800 30px/1.1 Georgia,serif;letter-spacing:.04em;margin:4px 0 2px;color:var(--acc)}
+h2{font:700 17px Georgia,serif;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.big{font:700 32px Georgia,serif}
+.title{font:italic 17px Georgia,serif;color:var(--acc)}
+.bar{height:11px;background:var(--line);border-radius:6px;overflow:hidden;margin:5px 0}
+.bar i{display:block;height:100%;background:var(--acc2)}
+.bar.h i{background:var(--acc)}.bar.r i{background:var(--bad)}
+small,.mute{color:var(--mute)}
+button{font:inherit;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+button.p{background:var(--ink);color:var(--bg)}
+button.good{border-color:var(--acc2);color:var(--acc2)}
+button.badb{border-color:var(--bad);color:var(--bad)}
+button:disabled{opacity:.4;cursor:default}
+input,select{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px;min-height:40px;min-width:0}
+input.n{width:72px}input.w,textarea.w{width:100%}textarea{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px}
+.grow{flex:1;min-width:0}
+.tabs{display:flex;gap:4px;margin-bottom:12px}
+.tabs button{flex:1;padding:8px 2px;font-size:14px}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.item{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.pill{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--mute)}
+.pos{color:var(--acc2)}.neg{color:var(--bad)}
+.cut{border-left:3px solid var(--acc);padding-left:10px;margin:6px 0;font-family:Georgia,serif}
+.lock{opacity:.5}
+.stat{display:flex;gap:8px;align-items:center}.stat b{width:64px}.stat .bar{flex:1}
+</style>
+</head>
+<body>
+<main>
+<h1>Life RPG</h1>
+<p class="sub" id="top"></p>
+<div class="tabs" id="tabs"></div>
+<div id="v"></div>
+</main>
+<script>
+const K='liferpg1',LVL=1000,$=id=>document.getElementById(id);
+const GOOD=[['Small kindness',10],['Helped with a real task',50],['Showed up when inconvenient',100],['Big sacrifice',250]];
+const BAD=[['Snapped or rude',-25],['Flaked on a promise',-75],['Lied or hurt on purpose',-150],['Betrayed trust',-300]];
+const RK=[[-1e9,'Outlaw','Folks cross the street when you pass.'],[-500,'Dishonorable','People keep their distance.'],[-100,'Shady','Eyes follow you around town.'],[100,'Neutral','You’re just another face on the trail.'],[500,'Honorable','Folks nod when you walk in.'],[1500,'Very honorable','People trust you with their business.'],[3000,'Legend','Your name opens doors.']];
+const CH=['Prologue: Camp','Chapter 1: Getting by','Chapter 2: Building habits','Chapter 3: Proving ground','Chapter 4: Trusted name','Chapter 5: Mastery','Epilogue: The long ride'];
+const ST=['Health','Mind','Money','Social','Skill'];
+const TR={mini:['Mini-boss',300],boss:['Boss',1000],final:['Final boss',3000]};
+const EV=['A stranger needs help. Do one kind thing for someone today.','Pick up litter you see outside.','Hold the door and smile at everyone you pass.','Let someone go ahead of you in a line.','Leave a kind review for a small business you like.','Donate something you don’t need anymore.','Clean a shared space without being asked.','Tip generously if you can.','Return something you borrowed.','Apologize for something you’ve been avoiding.','Forgive one small thing today and let it go.','Cook or share food with someone.','Teach someone one thing you know.','Cheer for someone’s win out loud.','Give someone your full attention for a whole conversation.','Thank someone who never gets thanked.','Do someone a small favor without being asked.','Introduce two people who should know each other.','Write a thank-you note and actually send it.','Recommend someone for something they deserve.','Let someone else pick the plan today, no complaints.','Say something encouraging to someone who’s struggling.','Help carry something for someone.','Answer a question for someone patiently, even if it’s obvious.','Fix something small for someone.','Give up your seat to someone.','Be the first to say hi to someone new.','Remember someone’s name and use it.','Stand up for someone who isn’t in the room.','Leave a place cleaner than you found it.','Share a useful tip, link or resource with someone.','Bring someone a drink or snack unprompted.','Offer a ride or a walk to someone.','Be kind to someone who was rude to you.','Spend ten minutes with someone lonely.','Celebrate someone’s small win today.','Help someone with something they’ve been stuck on.','Take a task off someone’s plate.','Hand-deliver a compliment, not just a text.','Give someone credit publicly.','Say yes to a small ask you’d normally dodge.'];
+{const P=['a family member','a friend','a coworker or classmate','a neighbor','someone you haven’t talked to in a while','someone going through a hard time','a teacher or mentor','someone younger than you'],V=['Send a kind message to','Ask how things are going with','Thank','Compliment','Offer to help','Share something useful with','Listen properly to','Check in on','Do a small favor for','Make plans with'],W=['',' Do it in person if you can.',' Do it before noon.',' Keep it between you two.'];W.forEach(w=>V.forEach(v=>P.forEach(p=>EV.push(v+' '+p+'.'+w))))}
+const OP=['Dust settled over the trail.','A fire crackled somewhere in the dark.','Dawn broke slow and golden over the ridge.','The town hushed as evening rolled in.'];
+const MW=['{w} was there, and the hours felt lighter for it.','Some bonds are made of moments like this with {w}.','Between our hero and {w}, not much needed saying.'];
+const MS=['No one else around, just the open road and a quiet mind.','A moment taken alone, and all the better for it.','The kind of thing a rider does when the trail belongs to nobody.'];
+const EN=['The ledger remembers.','Another page turns in the story.','Folks would tell this one for years.','And so the tale rolled on.'];
+/* achievements: [key,label,thresholds,titles,adj,noun,comboMin] */
+const M=[
+['good','Good deeds',[1,5,10,25,50,100,250,500],['Kind Soul','Helping Hand','Good Samaritan','Pillar of the Town','Saint of the Plains','Beloved','Heart of Gold','Patron Saint'],'Kind','Saint',10],
+['done','Habits done',[1,10,25,50,100,250,500,1000],['First Steps','Getting Going','Regular','Dependable','Grinder','Machine','Unstoppable','Ironwill'],'Relentless','Grinder',25],
+['quests','Side quests',[1,3,5,10,25,50],['Curious','Errand Runner','Tourist','Wanderer','Pathfinder','Cartographer'],'Roaming','Wanderer',5],
+['friends','Bonds logged',[1,5,10,25,50,100],['Friendly Face','Good Company','Loyal Friend','Family Man','Heart of the Gang','Anchor'],'Loyal','Companion',5],
+['solo','Solo adventures',[1,5,10,25,50],['Lone Rider','Own Company','Hermit Arc','Drifter','Free Spirit'],'Lone','Hermit',5],
+['bosses','Bosses slain',[1,2,3,5,10,20],['Giant Killer','Two Down','Hat Trick','Boss Hunter','Dragonbane','Legendary Slayer'],'Fearless','Slayer',1],
+['best','Best streak',[3,7,14,30,60,100],['Warming Up','Week Warrior','Fortnight','Iron Month','Unbroken','Centurion'],'Ironclad','Marathoner',7],
+['rests','Rest days',[1,4,10],['Catching Breath','Honest Rest','Well Rested']],
+['level','Level',[2,5,10,15,20,30,50],['Rookie','Drifter','Gunslinger','Outrider','Veteran','Folk Hero','Living Legend']],
+['peak','Peak honor',[100,500,1000,2000,4000,8000],['Decent Sort','Honorable','Respected','Man of Honor','Beacon','Paragon']],
+['mast','Hobby mastery level',[2,5,10,20],['Apprentice','Journeyman','Adept','Master']],
+['bonuses','Perfect days',[1,7,30,100],['Perfect Day','Perfect Week','Perfect Month','Flawless Century']]];
+let S={honor:0,xp:0,claimed:[],items:[],quests:[],bosses:[],journal:[],log:[],treat:'',stats:{},c:{},ach:[],title:'',streak:0,full:[],rest:[],minDays:[],checked:''};
+try{const r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(x){}
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const T=()=>fmt(new Date());
+const add=(k,n)=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+n);return fmt(d)};
+const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const bar=(p,c)=>'<div class="bar '+(c||'')+'"><i style="width:'+Math.max(0,Math.min(100,p))+'%"></i></div>';
+const lvl=()=>Math.floor(S.xp/LVL)+1;
+const tv=()=>Math.floor(S.xp/5000)-(S.treats||0);
+const C=(k,n)=>{S.c[k]=(S.c[k]||0)+(n||1)};
+const val=k=>k==='level'?lvl():k==='peak'?Math.max(S.c.peak||0,S.honor):k==='mast'?Math.max(0,...S.items.filter(i=>i.type==='hobby').map(i=>Math.floor(i.mastery/100)+1)):(S.c[k]||0);
+const A=[];
+M.forEach(m=>m[2].forEach((t,i)=>A.push({id:m[0]+i,name:m[3][i],d:m[1]+': '+t,ok:()=>val(m[0])>=t})));
+M.filter(m=>m[6]).forEach(a=>M.filter(b=>b[6]&&b!==a).forEach(b=>A.push({id:'c'+a[0]+b[0],name:a[4]+' '+b[5],d:a[1]+' '+a[6]+'+ and '+b[1]+' '+b[6]+'+',ok:()=>val(a[0])>=a[6]&&val(b[0])>=b[6]})));
+A.push({id:'sRO',name:'Reformed Outlaw',d:'Hit -100 honor, then climb back to 100',ok:()=>(S.c.low||0)<=-100&&S.honor>=100});
+A.push({id:'sRD',name:'Redemption Arc',d:'Hit -500 honor, then climb back to 500',ok:()=>(S.c.low||0)<=-500&&S.honor>=500});
+function save(){S.ts=Date.now();try{localStorage.setItem(K,JSON.stringify(S))}catch(x){}}
+function note(t,v,k){S.log.unshift({t,v,k,d:new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})});S.log=S.log.slice(0,100)}
+function addH(n,t){S.honor+=n;S.c.peak=Math.max(S.c.peak||0,S.honor);S.c.low=Math.min(S.c.low||0,S.honor);note(t,n,'honor')}
+function addXp(n,t){S.xp+=n;note(t,n,'xp')}
+function check(){A.forEach(a=>{if(!S.ach.includes(a.id)&&a.ok()){S.ach.push(a.id);note('Unlocked: '+a.name,0,'title')}})}
+function roll(){const t=T();if(!S.checked)S.checked=add(t,-1);const hr=S.items.some(i=>i.req);let d=add(S.checked,1);
+ while(d<t){if(hr&&!S.full.includes(d)&&!(S.rest.includes(d)&&S.minDays.includes(d)))S.streak=0;S.checked=d;d=add(d,1)}
+ if(S.evDay!==t){let seen=S.evSeen||[];if(seen.length>=EV.length)seen=[];let i;do{i=Math.floor(Math.random()*EV.length)}while(seen.includes(i));seen.push(i);S.evSeen=seen;S.evDay=t;S.evId=i;save()}}
+const isRest=()=>S.rest.includes(T());
+function after(){const r=S.items.filter(i=>i.req);if(!r.length)return;
+ if(isRest()){if(!S.minDays.includes(T())){S.minDays.push(T());C('rests');note('Rest day minimum met',0,'rest')}return}
+ if(r.every(i=>i.doneOn===T())&&!S.full.includes(T())){S.full.push(T());addXp(50,'Daily bonus: all required done');C('bonuses');S.streak++;S.c.best=Math.max(S.c.best||0,S.streak);if(S.streak%7===0)addXp(300,'Streak bonus: '+S.streak+' days')}}
+function canRest(t){const has=(a,b)=>S.rest.some(r=>r>=add(t,a)&&r<=add(t,b));
+ if(S.rest.includes(t))return 'Rest is already set for that day.';
+ if(has(-6,6))return 'Denied: 1 rest day per week, and never back to back.';
+ if(has(-7,-1)&&has(-14,-8)&&has(-21,-15))return 'Locked: you rested 3 weeks in a row. Skip a week to unlock it.';return ''}
+function rank(){let r=RK[0];RK.forEach(x=>{if(S.honor>=x[0])r=x});return r}
+function recap(en,n){const w=en.type==='with'?MW[n%3].replace('{w}',en.who||'a friend'):MS[n%3];return OP[n%4]+' '+w+' The ledger records: “'+en.text+'”. '+EN[(n+1)%4]}
+const chap=()=>Math.min(Math.floor((lvl()-1)/3),Math.floor(S.journal.length/5),CH.length-1);
+let tab=(()=>{try{const t=localStorage.getItem(K+'t');return ['camp','honor','quests','story','titles','log'].includes(t)?t:'camp'}catch(x){return 'camp'}})(),msg='',armed=false,armI=false,bkText='',bkMsg='';
+const TABS=[['camp','Camp'],['honor','Honor'],['quests','Quests'],['story','Story'],['titles','Titles'],['log','Log']];
+const opts=(a,sel)=>a.map(x=>'<option value="'+x[0]+'"'+(x[0]===sel?' selected':'')+'>'+x[1]+'</option>').join('');
+
+function vCamp(){const l=lvl(),r=rank(),rq=S.items.filter(i=>i.req),dn=rq.filter(i=>i.doneOn===T()).length,ch=chap(),n=ch+1,nl=Math.max(0,n*3+1-l),nj=Math.max(0,n*5-S.journal.length);
+ const ev=EV[S.evId||0];
+ let st=ch>=CH.length-1?'You’ve reached the end of the road. For now.':(nl||nj)?'To reach '+CH[n]+': '+(nl?nl+' more level'+(nl>1?'s':''):'')+(nl&&nj?' and ':'')+(nj?nj+' more journal entr'+(nj>1?'ies':'y'):'')+'.':'';
+ const tl=A.find(a=>a.id===S.title);
+ return '<div class="card"><div class="row"><div class="grow"><small>Honor</small><div class="big">'+S.honor+'</div><div class="title">'+r[1]+(tl?' · '+e(tl.name):'')+'</div></div><div style="text-align:right"><small>Level</small><div class="big">'+l+'</div><small>'+S.xp+' XP</small></div></div><small>'+r[2]+'</small>'+bar(S.xp%LVL/LVL*100)+'<small>'+(LVL-S.xp%LVL)+' XP to level '+(l+1)+'</small></div>'+
+ '<div class="card"><h2>Today</h2>'+(rq.length?'<div>'+dn+'/'+rq.length+' required done</div>'+bar(dn/rq.length*100):'<small>Mark habits or tasks as required daily in Quests.</small>')+
+ '<div>Streak: <b>'+S.streak+'</b> day'+(S.streak===1?'':'s')+' <small>(resets if you miss a day, bonus every 7)</small></div>'+
+ (isRest()?'<p class="title">Rest day. No bonus or streak progress. Do one required item to protect your streak'+(S.minDays.includes(T())?' (done).':'.')+'</p>':'<small>Complete all required items for +50 XP.</small>')+
+ '<div class="row" style="margin-top:8px"><button data-a="rest" data-i="today"'+(isRest()?' disabled':'')+'>Rest today</button><button data-a="rest" data-i="tmrw">Rest tomorrow</button></div><small>1 per week, never back to back, and 1 required item still has to get done.</small>'+(S.rest.includes(add(T(),1))?'<small>Rest day is set for tomorrow.</small>':'')+(msg?'<p class="neg">'+e(msg)+'</p>':'')+'</div>'+
+ '<div class="card"><h2>Dynamic event</h2><p style="margin:0 0 8px">'+ev+'</p><button class="good" data-a="ev"'+(S.evDone===T()?' disabled':'')+'>'+(S.evDone===T()?'✓ Done today':'Done, +20 honor')+'</button></div>'+
+ '<div class="card"><h2>Character</h2>'+ST.map(s=>'<div class="stat"><b>'+s+'</b>'+bar((S.stats[s]||0)%100)+'<small>Lv '+(Math.floor((S.stats[s]||0)/100)+1)+'</small></div>').join('')+'</div>'+
+ '<div class="card"><h2>Story</h2><div class="title">'+CH[ch]+'</div><small>'+st+'</small><div class="row" style="margin-top:6px"><span class="pill">'+S.items.length+' habits and goals</span><span class="pill">'+S.quests.length+' side quests</span><span class="pill">'+S.bosses.length+' bosses</span></div></div>'+
+ '<div class="card"><h2>Treat</h2>'+bar((S.xp%5000)/50,'h')+'<div class="row"><small class="grow">'+(5000-S.xp%5000)+' XP to the next treat</small><button class="p" data-a="treat"'+(tv()>0?'':' disabled')+'>Claim treat'+(tv()>1?' ×'+tv():'')+'</button></div><input class="w" style="margin-top:8px" id="treat" placeholder="What will your treat be?" value="'+e(S.treat)+'"><small>One treat per 5000 XP. Each one can be claimed once.</small></div>'}
+
+function vHonor(){const av=[];for(let m=2000;m<=Math.max(S.honor,0);m+=2000)if(!S.claimed.includes(m))av.push(m);
+ const nx=(Math.floor(Math.max(S.honor,0)/2000)+1)*2000;
+ return '<div class="card"><h2>Milestones</h2>'+bar((S.honor-(nx-2000))/20,'h')+'<div class="row"><small class="grow">'+Math.max(0,nx-S.honor)+' honor to '+nx+'</small><button class="p" data-a="claim"'+(av.length?'':' disabled')+'>Claim '+(av.length||1)*4000+' XP</button></div><small>Each 2000 milestone can be claimed once.</small></div>'+
+ '<div class="card"><h2>Good deeds</h2><div class="row">'+GOOD.map((d,i)=>'<button class="good" data-a="good" data-i="'+i+'">'+d[0]+' +'+d[1]+'</button>').join('')+'</div></div>'+
+ '<div class="card"><h2>Bad deeds</h2><div class="row">'+BAD.map((d,i)=>'<button class="badb" data-a="bad" data-i="'+i+'">'+d[0]+' '+d[1]+'</button>').join('')+'</div></div>'+
+ '<div class="card"><h2>Custom deed</h2><div class="row"><input class="grow" id="cd" placeholder="What happened?"><input class="n" id="cv" type="number" inputmode="numeric" placeholder="± pts"><button class="p" data-a="cust">Log</button></div></div>'}
+
+function vQuests(){
+ const it=S.items.map((x,i)=>{const d=x.req&&x.doneOn===T();return '<div class="item"><div class="grow"><b>'+e(x.name)+'</b> <span class="pill">'+x.type+' · '+x.xp+' XP'+(x.stat?' · '+x.stat:'')+(x.req?' · daily':'')+'</span>'+(x.type==='hobby'?bar(x.mastery%100)+'<small>Mastery '+(Math.floor(x.mastery/100)+1)+'</small>':'')+'</div><button class="good" data-a="done" data-i="'+i+'"'+(d?' disabled':'')+'>'+(d?'✓ Today':'Done')+'</button><button data-a="idel" data-i="'+i+'" aria-label="Remove">✕</button></div>'}).join('');
+ const q=S.quests.map((x,i)=>'<div class="item"><div class="grow"><b>'+e(x.name)+'</b> <span class="pill">'+x.xp+' XP</span></div>'+(x.xp>=40?'<button class="good" data-a="qh" data-i="'+i+'">Done, helped</button>':'')+'<button class="good" data-a="q" data-i="'+i+'">Done</button><button data-a="qx" data-i="'+i+'" aria-label="Drop">✕</button></div>').join('');
+ const b=S.bosses.map((x,i)=>'<div class="item"><div class="grow"><b>'+e(x.name)+'</b> <span class="pill">'+TR[x.tier][0]+' · '+TR[x.tier][1]+' XP</span>'+bar(x.hp,'r')+'<small>Boss HP '+x.hp+'%</small></div><div class="row"><button data-a="hit" data-i="'+i+'">Strike</button><button class="good" data-a="win" data-i="'+i+'">Won</button><button class="badb" data-a="lose" data-i="'+i+'">Lost</button></div></div>').join('');
+ return '<div class="card"><h2>Habits, tasks and hobbies</h2>'+(it||'<p class="mute">Nothing here yet. Add your first one below.</p>')+'</div>'+
+ '<div class="card"><h2>Add one</h2><div class="row"><input class="grow" id="in" placeholder="Name (e.g. Gym, Guitar)"><select id="it"><option value="habit">Habit</option><option value="task">Task</option><option value="hobby">Hobby</option></select></div><div class="row" style="margin-top:8px"><input class="n" id="ix" type="number" inputmode="numeric" value="10" aria-label="XP"><select id="is"><option value="">No stat</option>'+ST.map(s=>'<option>'+s+'</option>').join('')+'</select><label class="row" style="gap:6px"><input type="checkbox" id="ir"> Required daily</label><button class="p" data-a="iadd">Add</button></div><small>Hobbies also fill their own mastery bar. Stats level from tagged XP.</small></div>'+
+ '<div class="card"><h2>Side quests</h2>'+(q||'<p class="mute">None. When someone recommends something or asks a non-urgent favor, add it.</p>')+'<div class="row" style="margin-top:8px"><input class="grow" id="qn" placeholder="Watch a show, return a book…"><select id="qt"><option value="10">Song or short video · 10</option><option value="25" selected>Movie, show or place · 25</option><option value="40">Task or favor · 40</option></select><button class="p" data-a="qadd">Accept</button></div></div>'+
+ '<div class="card"><h2>Boss fights</h2>'+(b||'<p class="mute">No bosses. Exams, interviews, deadlines, big scary things.</p>')+'<div class="row" style="margin-top:8px"><input class="grow" id="bn" placeholder="Final exam, big interview…"><select id="bt">'+Object.keys(TR).map(k=>'<option value="'+k+'">'+TR[k][0]+' · '+TR[k][1]+' XP</option>').join('')+'</select><button class="p" data-a="badd">Add</button></div><small>Each study session or prep step you Strike takes 10% off its HP. Lose and you still keep 15% of the XP.</small></div>'}
+
+function vStory(){const ch=chap();
+ return '<div class="card"><h2>'+CH[ch]+'</h2><small>No XP here. Journal entries are what move the story forward, together with your level.</small></div>'+
+ '<div class="card"><h2>New journal entry</h2><div class="row"><select id="jty"><option value="with">With someone</option><option value="solo">Solo adventure</option></select><select id="jr"><option>Friend</option><option>Family</option><option>Other</option></select><input class="grow" id="jw" placeholder="Who?"></div><input class="w" style="margin-top:8px" id="jt" placeholder="What happened?"><div style="margin-top:8px"><button class="p" data-a="jadd">Write it in the ledger</button></div></div>'+
+ '<div class="card"><h2>Cutscenes</h2>'+(S.journal.length?S.journal.map(j=>'<div class="cut"><small>'+j.date+' · '+(j.type==='with'?j.rel+(j.who?': '+e(j.who):''):'Solo')+'</small><div>'+e(j.recap)+'</div></div>').join(''):'<p class="mute">Empty. Your first entry plays the first cutscene.</p>')+'</div>'}
+
+function vTitles(){const un=A.filter(a=>S.ach.includes(a.id));
+ return '<div class="card"><h2>Your title</h2><select id="ti" class="w"><option value="">None</option>'+un.map(a=>'<option value="'+a.id+'"'+(a.id===S.title?' selected':'')+'>'+e(a.name)+'</option>').join('')+'</select><p class="mute" style="margin:8px 0 0">'+un.length+' of '+A.length+' unlocked</p></div>'+
+ '<div class="card"><h2>All achievements</h2>'+[...un,...A.filter(a=>!S.ach.includes(a.id))].map(a=>'<div class="item'+(S.ach.includes(a.id)?'':' lock')+'"><div class="grow"><b>'+(S.ach.includes(a.id)?'':'🔒 ')+e(a.name)+'</b><br><small>'+a.d+'</small></div></div>').join('')+'</div>'}
+
+function vLog(){return '<div class="card"><h2>History</h2>'+(S.log.length?S.log.map(l=>'<div class="item"><div class="grow"><span class="'+(l.v>=0?'pos':'neg')+'">'+(l.v?(l.v>0?'+':'')+l.v+' ':'')+l.k+'</span> · '+e(l.t)+' <small>'+l.d+'</small></div></div>').join(''):'<p class="mute">Nothing logged yet.</p>')+'</div><div class="card"><h2>Backup</h2><small>Copy your progress as text, keep it in Notes or Files, and paste it back here to restore.</small><textarea id="bk" class="w" rows="4" style="margin-top:8px" placeholder="Backup text appears here. Paste a backup here to restore.">'+e(bkText)+'</textarea><div class="row" style="margin-top:8px"><button class="p" data-a="exp">Copy backup</button><button data-a="imp">'+(armI?'Tap again to overwrite':'Restore from text')+'</button></div>'+(bkMsg?'<small>'+e(bkMsg)+'</small>':'')+'</div><div class="card"><small>Your progress saves only on this device. Nothing is sent anywhere, and no AI is used on your entries. Use the backup above to keep a copy.</small><div style="margin-top:10px"><button data-a="reset">'+(armed?'Tap again to wipe everything':'Reset everything')+'</button></div></div>'}
+
+function render(){
+ roll();$('top').textContent='Level '+lvl()+' · '+S.honor+' honor · streak '+S.streak+' · saved on this device';
+ $('tabs').innerHTML=TABS.map(t=>'<button data-a="tab" data-i="'+t[0]+'"'+(t[0]===tab?' class="on"':'')+'>'+t[1]+'</button>').join('');
+ $('v').innerHTML=({camp:vCamp,honor:vHonor,quests:vQuests,story:vStory,titles:vTitles,log:vLog})[tab]()}
+const g=id=>$(id).value.trim();
+const act={
+ tab:i=>{tab=i;armed=false;try{localStorage.setItem(K+'t',i)}catch(x){}},
+ good:i=>{addH(GOOD[i][1],GOOD[i][0]);C('good')},
+ bad:i=>{addH(BAD[i][1],BAD[i][0]);C('bad')},
+ cust:()=>{const v=parseInt($('cv').value,10),t=g('cd');if(!v||!t)return;addH(v,t);C(v>0?'good':'bad')},
+ claim:()=>{for(let m=2000;m<=S.honor;m+=2000)if(!S.claimed.includes(m)){S.claimed.push(m);addXp(4000,'Honor milestone '+m)}},
+ iadd:()=>{const n=g('in');if(!n)return;S.items.push({name:n,type:$('it').value,xp:Math.max(1,parseInt($('ix').value,10)||10),stat:$('is').value,req:$('ir').checked,doneOn:'',mastery:0})},
+ idel:i=>{S.items.splice(i,1)},
+ done:i=>{const x=S.items[i];if(x.req&&x.doneOn===T())return;addXp(x.xp,x.name);C('done');if(x.stat)S.stats[x.stat]=(S.stats[x.stat]||0)+x.xp;if(x.type==='hobby')x.mastery+=x.xp;if(x.req){x.doneOn=T();after()}},
+ qadd:()=>{const n=g('qn');if(!n)return;S.quests.push({name:n,xp:parseInt($('qt').value,10)})},
+ q:i=>{const x=S.quests[i];addXp(x.xp,'Side quest: '+x.name);C('quests');S.quests.splice(i,1)},
+ qh:i=>{const x=S.quests[i];addXp(x.xp,'Side quest: '+x.name);addH(50,'Helped with: '+x.name);C('quests');S.quests.splice(i,1)},
+ qx:i=>{S.quests.splice(i,1)},
+ badd:()=>{const n=g('bn');if(!n)return;S.bosses.push({name:n,tier:$('bt').value,hp:100})},
+ hit:i=>{const b=S.bosses[i];b.hp=Math.max(0,b.hp-10);note('Struck: '+b.name,0,'boss')},
+ win:i=>{const b=S.bosses[i];addXp(TR[b.tier][1],'Boss defeated: '+b.name);C('bosses');S.bosses.splice(i,1)},
+ lose:i=>{const b=S.bosses[i];addXp(Math.round(TR[b.tier][1]*.15),'Boss got away: '+b.name);S.bosses.splice(i,1)},
+ jadd:()=>{const t=g('jt');if(!t)return;const w=$('jty').value==='with',en={type:w?'with':'solo',who:w?g('jw'):'',rel:$('jr').value,text:t,date:T()};en.recap=recap(en,S.journal.length);S.journal.unshift(en);C(w?'friends':'solo');note('Story: '+(w?'with '+(en.who||'someone'):'solo'),0,'story')},
+ ev:()=>{if(S.evDone===T())return;S.evDone=T();addH(20,'Dynamic event')},
+ treat:()=>{if(tv()<=0)return;S.treats=(S.treats||0)+1;note('Treat claimed: '+(S.treat||'treat yourself'),0,'treat')},
+ rest:i=>{const d=i==='today'?T():add(T(),1);if(i==='today'&&S.full.includes(T())){msg='You already finished today, no rest needed.';return}const m=canRest(d);if(m){msg=m;return}S.rest.push(d);if(i==='today'&&S.items.some(x=>x.req&&x.doneOn===T())&&!S.minDays.includes(T())){S.minDays.push(T());C('rests')}msg=''},
+ exp:()=>{bkText=JSON.stringify(S);bkMsg='Backup is in the box. Paste it into Notes or Files to keep it.';try{navigator.clipboard.writeText(bkText).then(()=>{bkMsg='Copied. Paste it into Notes or Files to keep it.';if(tab==='log')render()},()=>{})}catch(x){}},
+ imp:()=>{bkText=$('bk').value;if(!armI){armI=true;bkMsg='This overwrites your current progress. Tap again to confirm.';return}armI=false;try{const o=JSON.parse(bkText);if(!o||typeof o.xp!=='number'||typeof o.honor!=='number')throw 0;S=Object.assign({honor:0,xp:0,claimed:[],items:[],quests:[],bosses:[],journal:[],log:[],treat:'',stats:{},c:{},ach:[],title:'',streak:0,full:[],rest:[],minDays:[],checked:''},o);bkMsg='Restored.'}catch(x){bkMsg='That text isn’t a valid backup.'}},
+ reset:()=>{if(!armed){armed=true;return}armed=false;S={honor:0,xp:0,claimed:[],items:[],quests:[],bosses:[],journal:[],log:[],treat:'',stats:{},c:{},ach:[],title:'',streak:0,full:[],rest:[],minDays:[],checked:''};tab='camp'}};
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(a!=='rest')msg='';if(a!=='reset'&&a!=='tab')armed=false;if(a!=='imp')armI=false;act[a](b.dataset.i);check();save();render()});
+$('v').addEventListener('input',ev=>{if(ev.target.id==='treat'){S.treat=ev.target.value;save()}});
+$('v').addEventListener('change',ev=>{if(ev.target.id==='ti'){S.title=ev.target.value;save();render()}});
+check();render();
+</script>
+</body>
+</html>
